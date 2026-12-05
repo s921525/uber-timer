@@ -4,6 +4,11 @@
  * Multi-sheet Excel (.xlsx) export
  */
 
+function escapeHtml(value) {
+  const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  return String(value ?? '').replace(/[&<>"']/g, (char) => entities[char]);
+}
+
 // Sound Synthesizer via Web Audio API
 const SoundEffects = {
   ctx: null,
@@ -293,7 +298,7 @@ const App = {
       const startTimeStr = TimerUtils.formatTime(order.startTime);
 
       return `
-        <div id="card_${order.id}" class="bg-slate-800 border-2 border-amber-500 rounded-2xl p-4 sm:p-5 shadow-xl active-card-pulse flex flex-col justify-between">
+        <div id="card_${escapeHtml(order.id)}" class="bg-slate-800 border-2 border-amber-500 rounded-2xl p-4 sm:p-5 shadow-xl active-card-pulse flex flex-col justify-between">
           <div>
             <div class="flex items-center justify-between gap-2 mb-2">
               <div class="flex items-center gap-2">
@@ -301,9 +306,9 @@ const App = {
                   <span class="w-2 h-2 rounded-full bg-amber-400 status-dot-blink mr-1.5"></span>
                   跑單中
                 </span>
-                <span class="font-black text-white text-lg">${order.label}</span>
+                <span class="font-black text-white text-lg">${escapeHtml(order.label)}</span>
               </div>
-              <button onclick="App.cancelActiveOrder('${order.id}')" class="text-slate-400 hover:text-red-400 text-xs px-2 py-1 rounded hover:bg-slate-700/50 transition-colors" title="刪除此單計時">
+              <button data-action="cancel-active" data-order-id="${escapeHtml(order.id)}" class="text-slate-400 hover:text-red-400 text-xs px-2 py-1 rounded hover:bg-slate-700/50 transition-colors" title="刪除此單計時">
                 ✕ 取消
               </button>
             </div>
@@ -315,7 +320,7 @@ const App = {
 
             <!-- Digital Timer -->
             <div class="bg-slate-950 border border-slate-700 rounded-xl py-3 px-4 text-center my-1 shadow-inner">
-              <div id="timer_${order.id}" class="font-timer text-4xl sm:text-5xl font-black tracking-wider text-amber-300">
+              <div id="timer_${escapeHtml(order.id)}" class="font-timer text-4xl sm:text-5xl font-black tracking-wider text-amber-300">
                 ${digitalTime}
               </div>
             </div>
@@ -323,17 +328,25 @@ const App = {
 
           <!-- Direct 1-Click Finish Button -->
           <div class="mt-4 pt-1">
-            <button onclick="App.finishActiveOrder('${order.id}')"
+            <button data-action="finish-active" data-order-id="${escapeHtml(order.id)}"
               class="btn-press-effect w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black text-xl py-4 px-4 rounded-xl shadow-lg shadow-emerald-950/60 flex items-center justify-center gap-2 transition-all cursor-pointer">
               <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7" />
               </svg>
-              <span>直接結束 (${order.label})</span>
+              <span>直接結束 (${escapeHtml(order.label)})</span>
             </button>
           </div>
         </div>
       `;
     }).join('');
+
+    container.querySelectorAll('[data-action][data-order-id]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const orderId = button.dataset.orderId;
+        if (button.dataset.action === 'cancel-active') this.cancelActiveOrder(orderId);
+        if (button.dataset.action === 'finish-active') this.finishActiveOrder(orderId);
+      });
+    });
   },
 
   /**
@@ -430,10 +443,10 @@ const App = {
         <div class="bg-slate-800/90 hover:bg-slate-800 border border-slate-700 rounded-xl p-3 sm:p-4 transition-all flex items-center justify-between gap-3 shadow-md">
           <div class="flex items-center gap-3 min-w-0">
             <div class="flex-shrink-0 w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-black text-base border border-emerald-500/30">
-              #${order.orderNumber}
+              #${escapeHtml(order.orderNumber)}
             </div>
             <div class="min-w-0">
-              <div class="font-extrabold text-white text-base truncate">${order.label}</div>
+              <div class="font-extrabold text-white text-base truncate">${escapeHtml(order.label)}</div>
               <div class="text-xs text-slate-400 mt-0.5">
                 起訖：<span class="text-slate-300 font-mono">${startStr}</span> ~ <span class="text-slate-300 font-mono">${endStr}</span>
               </div>
@@ -447,7 +460,7 @@ const App = {
             </div>
 
             <!-- Delete Button -->
-            <button onclick="App.deleteCompletedOrder('${order.id}')"
+            <button data-action="delete-completed" data-order-id="${escapeHtml(order.id)}"
               class="px-2.5 py-1.5 text-xs font-bold text-red-400 hover:text-white bg-red-500/10 hover:bg-red-600 rounded-lg border border-red-500/30 transition-all flex items-center gap-1 cursor-pointer"
               title="刪除這筆紀錄">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
@@ -457,6 +470,10 @@ const App = {
         </div>
       `;
     }).join('');
+
+    listContainer.querySelectorAll('[data-action="delete-completed"][data-order-id]').forEach((button) => {
+      button.addEventListener('click', () => this.deleteCompletedOrder(button.dataset.orderId));
+    });
   }
 };
 
